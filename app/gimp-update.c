@@ -544,8 +544,7 @@ gimp_update_auto_check (GimpCoreConfig *config,
        * The only exception is if they intentionally opened GIMP with
        * images on start.
        */
-      if (! gimp->no_interface &&
-          (is_update || ! files_loaded))
+      if (! gimp->no_interface && ! files_loaded)
         gtk_widget_set_visible (welcome_dialog_create (gimp, is_update),
                                 TRUE);
 
@@ -554,7 +553,7 @@ gimp_update_auto_check (GimpCoreConfig *config,
         return FALSE;
 #else
       g_log (G_LOG_DOMAIN, G_LOG_LEVEL_MESSAGE,
-             "Welcome to GIMP %s!", GIMP_VERSION);
+             "Welcome to %s %s!", CHIMP_NAME, GIMP_VERSION);
 #endif
     }
 

@@ -24,10 +24,8 @@
 #include "gimpdbusservice-generated.h"
 
 
-/* service name and path should really be org.gimp.GIMP and
- * /org/gimp/GIMP and only the interface be called UI.
- */
-#define GIMP_DBUS_SERVICE_NAME   "org.gimp.GIMP.UI"
+/* Keep the interface compatible but route open requests to Chimp. */
+#define GIMP_DBUS_SERVICE_NAME   "org.chimp.Chimp.UI"
 #define GIMP_DBUS_SERVICE_PATH   "/org/gimp/GIMP/UI"
 #define GIMP_DBUS_INTERFACE_NAME "org.gimp.GIMP.UI"
 #define GIMP_DBUS_INTERFACE_PATH "/org/gimp/GIMP/UI"

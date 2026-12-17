@@ -43,14 +43,14 @@ eval $(sed -n 's/^#define  *\([^ ]*\)  *\(.*\) *$/export \1=\2/p' $BUILD_DIR/con
 
 # Set proper identifier and bundle name
 if [ -z "$GIMP_RELEASE" ] || [ -n "$GIMP_IS_RC_GIT" ]; then
-  BUNDLE_IDENTIFIER="org.gimp.gimp.internal"
-  BUNDLE_NAME="GIMP (Nightly)"
+  BUNDLE_IDENTIFIER="org.chimp.Chimp.internal"
+  BUNDLE_NAME="Chimp (Nightly)"
 elif { [ -n "$GIMP_RELEASE" ] && [ -n "$GIMP_UNSTABLE" ]; } || [ -n "$GIMP_RC_VERSION" ]; then
-  BUNDLE_IDENTIFIER="org.gimp.gimp.seed"
-  BUNDLE_NAME="GIMP (Beta)"
+  BUNDLE_IDENTIFIER="org.chimp.Chimp.seed"
+  BUNDLE_NAME="Chimp (Beta)"
 else
-  BUNDLE_IDENTIFIER="org.gimp.gimp"
-  BUNDLE_NAME="GIMP"
+  BUNDLE_IDENTIFIER="org.chimp.Chimp"
+  BUNDLE_NAME="Chimp"
 fi
 
 ## Get info about GIMP version

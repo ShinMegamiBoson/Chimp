@@ -1,5 +1,5 @@
 {
-    "app-id": "org.gimp.GIMP.Nightly",
+    "app-id": "org.chimp.Chimp.Nightly",
     "branch": "master",
     "runtime": "org.gnome.Platform",
     "runtime-version": "master",
@@ -14,8 +14,8 @@
         "cxxflags": "-fdiagnostics-color=always"
     },
     "separate-locales": false,
-    "rename-appdata-file": "org.gimp.GIMP.appdata.xml",
-    "rename-desktop-file": "gimp.desktop",
+    "rename-appdata-file": "org.chimp.Chimp.appdata.xml",
+    "rename-desktop-file": "chimp.desktop",
     "rename-icon": "gimp",
     "copy-icon": true,
     "finish-args": [
@@ -25,7 +25,7 @@
         "--socket=wayland",
         "--device=all",
         "--filesystem=host",
-        "--filesystem=xdg-config/GIMP:create",
+        "--filesystem=xdg-config/Chimp:create",
         "--filesystem=xdg-config/gtk-3.0:ro",
         "--filesystem=/tmp",
         "--filesystem=xdg-run/gvfs",
@@ -832,7 +832,7 @@
                 "-Dgi-docgen=disabled",
                 "-Dcheck-update=no",
                 "-Denable-default-bin=enabled",
-                "-Dbuild-id=org.gimp.GIMP.flatpak.nightly"
+                "-Dbuild-id=org.chimp.Chimp.flatpak.nightly"
             ]
         }
     ]

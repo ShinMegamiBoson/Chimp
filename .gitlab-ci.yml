@@ -654,7 +654,7 @@ gimp-win:
       - _build-*/build/windows/installer/
       - _build-*/build/windows/store/
       # Needed by dist-store-weekly only
-      - _build-*/desktop/org.gimp.GIMP.appdata.xml
+      - _build-*/desktop/org.chimp.Chimp.appdata.xml
     expire_in: *mid_expire
 
 

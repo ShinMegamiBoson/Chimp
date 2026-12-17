@@ -1,7 +1,9 @@
 desktopfilename = gimp_desktop_name + '.desktop'
 
 desktop_conf = configuration_data()
-desktop_conf.set('GIMP_COMMAND',      gimp_command)
+desktop_conf.set('CHIMP_NAME', prettyname)
+desktop_conf.set('CHIMP_FULL_NAME', full_name)
+desktop_conf.set('GIMP_COMMAND',      gimp_desktop_name)
 desktop_conf.set('GIMP_VERSION',      gimp_version)
 desktop_conf.set('GIMP_APP_VERSION',  gimp_app_version)
 desktop_conf.set('GIMP_DESKTOP_NAME', gimp_desktop_name)
@@ -9,7 +11,7 @@ desktop_conf.set('MIME_TYPES',        'image/x-xcf;' + MIMEtypes_dep.get_variabl
 desktop_conf.set('BUG_REPORT_URL',    bug_report_url)
 
 desktopfilein = configure_file(
-  input : desktopfilename+'.in.in',
+  input : 'gimp.desktop.in.in',
   output: desktopfilename+'.in',
   configuration: desktop_conf,
 )
@@ -24,9 +26,9 @@ desktopfile = i18n.merge_file(
 )
 
 ## The AppStream metadata goes through 3 transformations:
-appdatafilename = 'org.gimp.GIMP.appdata.xml'
+appdatafilename = 'org.chimp.Chimp.appdata.xml'
 # 1. Replacing variables at configure time.
-appdatafilein = configure_file(input : appdatafilename+'.in.in.in',
+appdatafilein = configure_file(input : 'org.gimp.GIMP.appdata.xml.in.in.in',
                                output: appdatafilename+'.in.in',
                                configuration: desktop_conf)
 # 2. Removing our custom "demo" attributes (used in app/dialogs/meson.build).
@@ -52,6 +54,7 @@ endif
 if appstreamcli.found()
   test('appdata_file',
     find_program('test-appdata.py', required: true, dirs: [meson.current_source_dir()]),
+    args: [ appdatafilename ],
     env: [
       'GIMP_TESTING_BUILDDIR=' + meson.current_build_dir(),
       'GIMP_RELEASE=' + (release and not gimp_rc_git ? '1' : '0'),

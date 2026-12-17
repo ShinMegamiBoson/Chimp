@@ -316,6 +316,7 @@ link_path.symlink_to(os.path.relpath(real_path, link_path.parent))
 ## MAIN EXECUTABLES AND DEPENDENCIES
 ### Minimal (and some additional) executables for the 'MacOS' folder
 bundle(GIMP_PREFIX, "bin/gimp*")
+bundle(GIMP_PREFIX, "bin/chimp")
 if os.path.exists(OPT_PREFIX / "bin/brew"):
   bundle(OPT_PREFIX, "Cellar/libarchive/*/lib/libarchive.*.dylib", "--dest", "lib")
 ### Bundled just to promote GEGL. See: https://gitlab.gnome.org/GNOME/gimp/-/issues/10580

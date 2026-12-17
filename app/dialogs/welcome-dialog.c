@@ -203,7 +203,7 @@ welcome_dialog_new (Gimp       *gimp,
   gchar         **accels;
 
   /* Translators: the %s string will be the version, e.g. "3.0". */
-  title = g_strdup_printf (_("Welcome to GIMP %s"), GIMP_VERSION);
+  title = g_strdup_printf (_("Welcome to Chimp %s"), GIMP_VERSION);
   windows = gimp_get_image_windows (gimp);
   dialog = gimp_dialog_new (title,
                             "gimp-welcome-dialog",
@@ -431,7 +431,7 @@ welcome_dialog_response (GtkWidget *widget,
     {
       GString *string;
 
-      string = g_string_new (_("You will have to restart GIMP for "
+      string = g_string_new (_("You will have to restart Chimp for "
                                "the following changes to take effect:"));
       g_string_append (string, "\n\n");
 
@@ -495,7 +495,7 @@ welcome_dialog_create_welcome_page (Gimp      *gimp,
   gtk_widget_set_visible (grid, TRUE);
 
   /* Translators: the %s string will be the version, e.g. "3.0". */
-  tmp = g_strdup_printf (_("You installed GIMP %s!"), GIMP_VERSION);
+  tmp = g_strdup_printf (_("Chimp %s"), GIMP_VERSION);
   widget = gtk_label_new (NULL);
   /* XXX For GTK4, we may just replace with gtk_widget_add_css_class() AFAICS. */
   gtk_style_context_add_class (gtk_widget_get_style_context (widget), "title-3");
@@ -509,8 +509,8 @@ welcome_dialog_create_welcome_page (Gimp      *gimp,
 
   /* Welcome message: left */
 
-  markup = _("GIMP is Free Software for image authoring and manipulation.\n"
-             "Want to know more?");
+  markup = _("Open an agent’s XCF project to edit its layers. "
+             "Run <tt>chimp schema</tt> in a terminal to plan an edit.");
 
   widget = gtk_label_new (NULL);
   gtk_label_set_max_width_chars (GTK_LABEL (widget), 30);

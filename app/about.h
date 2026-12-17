@@ -19,10 +19,10 @@
 
 
 #define GIMP_ACRONYM \
-  _("GIMP")
+  CHIMP_NAME
 
 #define GIMP_NAME \
-  _("GNU Image Manipulation Program")
+  CHIMP_FULL_NAME
 
 /* The year of the last commit (UTC) will be inserted into this string. */
 #define GIMP_COPYRIGHT \

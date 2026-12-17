@@ -1,0 +1,443 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Chimp — Clanker-human Image Manipulation Program."""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from contextlib import ExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+# The same field definitions drive discovery and validation. No editor or
+# third-party Python packages are needed to prepare a plan.
+VERSION = 1
+STRING = {"type": "string", "minLength": 1}
+SIZE = {"type": "integer", "minimum": 1, "maximum": 524288}
+COORD = {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}
+COLOR = {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}
+POSITION = {"x": COORD, "y": COORD}
+DIMENSIONS = {"width": SIZE, "height": SIZE}
+TARGET = {"oneOf": [STRING, {"type": "integer", "minimum": 1, "maximum": 4294967295}],
+          "description": "An unambiguous layer name or the numeric id from inspect."}
+
+
+def record(fields, optional=None):
+    return {"type": "object", "properties": {**fields, **(optional or {})},
+            "required": list(fields), "additionalProperties": False}
+
+
+def operation(name, fields, optional=None, **constraints):
+    return {**record({"op": {"const": name}, **fields}, optional), **constraints}
+
+
+OPERATIONS = [
+    operation("crop", {**POSITION, **DIMENSIONS}),
+    operation("scale", DIMENSIONS),
+    operation("rotate", {"degrees": {"enum": [90, 180, 270], "description": "Clockwise"}}),
+    operation("flip", {"axis": {"enum": ["horizontal", "vertical"]}}),
+    operation("solid", {"name": STRING, "color": COLOR, **DIMENSIONS}, POSITION),
+    operation("place", {"name": STRING, "file": STRING}, POSITION),
+    operation("text", {"name": STRING, "text": STRING, "size": SIZE, "color": COLOR},
+              {**POSITION, "font": STRING}),
+    operation("duplicate", {"target": TARGET, "name": STRING}),
+    operation("layer", {"target": TARGET}, {
+        **POSITION, "name": STRING, "visible": {"type": "boolean"}, "text": STRING,
+        "opacity": {"type": "number", "minimum": 0, "maximum": 100},
+    }, minProperties=3),
+]
+SCHEMA = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Chimp edit plan",
+    "description": "Paths start in the working directory. Sizes and offsets are in pixels. "
+                   "Solid, text and placed layers go on top at (0, 0) by default. "
+                   "Duplicates go above the original. Outputs must be new files.",
+    **record({
+        "version": {"const": VERSION},
+        "source": {"oneOf": [STRING, record({**DIMENSIONS, "color": COLOR})]},
+        "steps": {"type": "array", "items": {"oneOf": OPERATIONS}},
+        "outputs": {"type": "array", "minItems": 1, "uniqueItems": True,
+                    "items": {"type": "string", "pattern": r"^.+\.(xcf|png|jpg|jpeg|webp)$"}},
+    }),
+}
+
+
+class Problem(Exception):
+    def __init__(self, code, message, **details):
+        super().__init__(message)
+        self.error = {"code": code, "message": str(message), **details}
+
+
+def validate(value, rule, path="plan"):
+    def reject(reason):
+        raise Problem("invalid_plan", f"{path} {reason}", field=path)
+
+    if "oneOf" in rule:
+        # The three unions in v1 are disjoint by type or operation name.
+        choices = rule["oneOf"]
+        if choices is OPERATIONS:
+            for candidate in choices:
+                if isinstance(value, dict) and value.get("op") == candidate["properties"]["op"]["const"]:
+                    return validate(value, candidate, path)
+            reject("needs a supported op. Run 'chimp schema' to list operations.")
+        return validate(value, choices[0 if isinstance(value, str) else 1], path)
+    if "const" in rule:
+        if type(value) is not type(rule["const"]) or value != rule["const"]:
+            reject(f"must be {rule['const']}")
+        return
+    if "enum" in rule:
+        if value not in rule["enum"] or type(value) is not type(rule["enum"][0]):
+            reject(f"must be one of {rule['enum']}")
+        return
+    kind = rule["type"]
+    types = {"string": (str,), "integer": (int,), "number": (int, float),
+             "object": (dict,), "array": (list,), "boolean": (bool,)}
+    if type(value) not in types[kind]:
+        reject(f"must have type {kind}")
+    if kind == "object":
+        for key in rule["required"]:
+            if key not in value:
+                reject(f"is missing {key!r}")
+        for key, item in value.items():
+            if key not in rule["properties"]:
+                reject(f"has an unknown field {key!r}")
+            validate(item, rule["properties"][key], f"{path}.{key}")
+        if len(value) < rule.get("minProperties", 0):
+            reject("needs at least one layer change")
+    elif kind == "array":
+        if len(value) < rule.get("minItems", 0):
+            reject("cannot be empty")
+        for i, item in enumerate(value):
+            validate(item, rule["items"], f"{path}[{i}]")
+        if rule.get("uniqueItems") and len(set(value)) != len(value):
+            reject("contains a duplicate")
+    elif kind == "string":
+        if not value or "\0" in value or any(0xD800 <= ord(c) <= 0xDFFF for c in value):
+            reject("must be nonempty text without nulls or invalid Unicode")
+        if "pattern" in rule and not re.fullmatch(rule["pattern"], value):
+            reject(f"must match {rule['pattern']}")
+    elif kind in ("integer", "number") and not rule["minimum"] <= value <= rule["maximum"]:
+        reject(f"must be between {rule['minimum']} and {rule['maximum']}")
+
+
+def unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise Problem("invalid_plan", f"Duplicate field {key!r}")
+        result[key] = value
+    return result
+
+
+def read_plan(filename):
+    try:
+        raw = sys.stdin.buffer.read() if filename == "-" else Path(filename).read_bytes()
+        plan = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys)
+        validate(plan, SCHEMA)
+        return plan
+    except (ValueError, RecursionError) as exc:
+        raise Problem("invalid_plan", f"Cannot decode plan. {exc}") from exc
+
+
+# This section runs inside GIMP's Python batch interpreter. Each plan works
+# on a fresh in-memory document, never on a person's open image.
+def check(result, action):
+    if not result:
+        raise Problem("editor_error", f"GIMP could not {action}")
+    return result
+
+
+def describe_layer(layer):
+    ok, x, y = layer.get_offsets()
+    check(ok, "read layer offsets")
+    data = {"id": layer.get_tattoo(), "name": layer.get_name(), "x": x, "y": y,
+            "width": layer.get_width(), "height": layer.get_height(),
+            "visible": layer.get_visible(), "opacity": round(layer.get_opacity(), 4)}
+    if layer.is_group():
+        data["children"] = [describe_layer(child) for child in layer.get_children()]
+    elif layer.is_text_layer():
+        data["text"] = layer.get_text()
+    return data
+
+
+def resolve_layer(image, target):
+    def walk(layers):
+        for layer in layers:
+            yield layer
+            if layer.is_group():
+                yield from walk(layer.get_children())
+
+    matches = [layer for layer in walk(image.get_layers())
+               if target in (layer.get_name(), layer.get_tattoo())]
+    if len(matches) != 1:
+        raise Problem("layer_lookup", f"Found {len(matches)} layers for {target!r}. "
+                      "Use an id from 'chimp inspect'.")
+    return matches[0]
+
+
+def solid(image, name, width, height, color):
+    types = {Gimp.ImageBaseType.RGB: Gimp.ImageType.RGBA_IMAGE,
+             Gimp.ImageBaseType.GRAY: Gimp.ImageType.GRAYA_IMAGE,
+             Gimp.ImageBaseType.INDEXED: Gimp.ImageType.INDEXEDA_IMAGE}
+    layer = Gimp.Layer.new(image, name, width, height, types[image.get_base_type()],
+                           100, Gimp.LayerMode.NORMAL)
+    check(Gimp.context_set_foreground(Gegl.Color.new(color)), "set the fill color")
+    check(layer.fill(Gimp.FillType.FOREGROUND), "fill the layer")
+    return layer
+
+
+def edit(image, step):
+    op = step["op"]
+    if op == "crop":
+        x, y, w, h = (step[key] for key in ("x", "y", "width", "height"))
+        if x < 0 or y < 0 or x + w > image.get_width() or y + h > image.get_height():
+            raise Problem("bounds", "Crop must fit inside the image")
+        check(image.crop(w, h, x, y), "crop the image")
+    elif op == "scale":
+        check(image.scale(step["width"], step["height"]), "scale the image")
+    elif op == "flip":
+        check(image.flip(getattr(Gimp.OrientationType, step["axis"].upper())), "flip the image")
+    elif op == "rotate":
+        check(image.rotate(getattr(Gimp.RotationType, f"DEGREES{step['degrees']}")), "rotate the image")
+    elif op == "layer":
+        layer = resolve_layer(image, step["target"])
+        if "text" in step:
+            if not layer.is_text_layer():
+                raise Problem("layer_type", "This layer has no editable text")
+            check(layer.set_text(step["text"]), "change the text")
+        if "name" in step:
+            check(layer.set_name(step["name"]), "rename the layer")
+        if "visible" in step:
+            check(layer.set_visible(step["visible"]), "change layer visibility")
+        if "opacity" in step:
+            check(layer.set_opacity(step["opacity"]), "change layer opacity")
+        if "x" in step or "y" in step:
+            ok, x, y = layer.get_offsets()
+            check(ok, "read layer offsets")
+            check(layer.set_offsets(step.get("x", x), step.get("y", y)), "move the layer")
+    elif op == "duplicate":
+        original = resolve_layer(image, step["target"])
+        layer = check(original.copy(), "copy the layer")
+        check(layer.set_name(step["name"]), "name the copy")
+        check(image.insert_layer(layer, original.get_parent(), image.get_item_position(original)),
+              "insert the copy")
+    else:
+        if op == "solid":
+            layer = solid(image, step["name"], step["width"], step["height"], step["color"])
+        elif op == "place":
+            layer = check(Gimp.file_load_layer(Gimp.RunMode.NONINTERACTIVE, image,
+                                               Gio.File.new_for_path(step["file"])),
+                          f"load {step['file']!r} as a layer")
+        elif op == "text":
+            face = step.get("font", "Sans-serif")
+            font = check(Gimp.Font.get_by_name(face), f"find font {face!r}")
+            # Text inherits the foreground at creation. Changing the color
+            # on a detached layer can report success without applying it.
+            check(Gimp.context_set_foreground(Gegl.Color.new(step["color"])), "set the text color")
+            layer = check(Gimp.TextLayer.new(image, step["text"], font, step["size"],
+                                             Gimp.Unit.pixel()), "create a text layer")
+        else:
+            raise Problem("invalid_plan", f"Unknown operation {op!r}")
+        check(layer.set_name(step["name"]), "name the layer")
+        check(image.insert_layer(layer, None, 0), "insert the layer")
+        check(layer.set_offsets(step.get("x", 0), step.get("y", 0)), "position the layer")
+
+
+def render(plan):
+    source = plan["source"]
+    mode = Gimp.RunMode.NONINTERACTIVE
+    if isinstance(source, str):
+        image = check(Gimp.file_load(mode, Gio.File.new_for_path(source)), f"open {source!r}")
+    else:
+        image = check(Gimp.Image.new(source["width"], source["height"], Gimp.ImageBaseType.RGB),
+                      "create the canvas")
+    try:
+        image.undo_disable()
+        if isinstance(source, dict):
+            check(image.insert_layer(solid(image, "Background", **source), None, 0),
+                  "create the background")
+        for index, step in enumerate(plan["steps"]):
+            try:
+                edit(image, step)
+            except Problem as exc:
+                exc.error.update(step=index, op=step["op"])
+                raise
+            except Exception as exc:
+                raise Problem("editor_error", str(exc), step=index, op=step["op"]) from exc
+
+        state = {"width": image.get_width(), "height": image.get_height(),
+                 "layers": [describe_layer(layer) for layer in image.get_layers()]}
+        for output in plan["outputs"]:
+            check(Gimp.file_save(mode, image, Gio.File.new_for_path(output), None),
+                  f"save {Path(output).name!r}")
+        return state
+    finally:
+        image.delete()
+
+
+def worker():
+    directory = Path(os.environ["CHIMP_JOB"])
+    try:
+        plan = json.loads((directory / "request.json").read_text(encoding="utf-8"))
+        result = {"image": render(plan)}
+    except Problem as exc:
+        result = {"error": exc.error}
+    except (GLib.Error, OSError, ValueError, RuntimeError) as exc:
+        result = {"error": {"code": "editor_error", "message": str(exc)}}
+    (directory / "response.json").write_text(json.dumps(result), encoding="utf-8")
+
+
+def editor(gui=False):
+    override = os.environ.get("CHIMP_GIMP")
+    if override:
+        path = shutil.which(override)
+        if path:
+            return path
+        raise Problem("no_editor", f"CHIMP_GIMP is not executable. Check {override!r}")
+    here = Path(__file__).resolve().parent
+    dirs = [here]
+    if sys.platform == "darwin":
+        for root in (here / ".runtime", Path.home() / "Applications", Path("/Applications")):
+            dirs.extend(root / app / "Contents/MacOS" for app in ("Chimp.app", "GIMP.app"))
+    names = ["gimp-3.2", "gimp-3", "gimp"]
+    if not gui:
+        names = ["gimp-console-3.2", "gimp-console-3", "gimp-console"] + names
+    for directory in [*dirs, None]:
+        for name in names:
+            path = shutil.which(name, path=str(directory) if directory else None)
+            if path:
+                return path
+    raise Problem("no_editor", "Install Chimp or set CHIMP_GIMP to a GIMP 3 executable.")
+
+
+# Only this fixed bootstrap is interpreted. All filenames, layer names and
+# text travel in a private JSON file, never as Python or shell fragments.
+BOOTSTRAP = ('import os, runpy; runpy.run_path(os.environ["CHIMP_SCRIPT"], '
+             'run_name="__chimp_batch__")')
+
+
+def batch(plan):
+    # Meson supplies GIMP's in-build Python launcher, which is a script
+    # without an executable bit. Use the test runner's Python for it.
+    launcher = os.environ.get("CHIMP_GIMP", "")
+    command = ([sys.executable, launcher]
+               if launcher.endswith(".py") and Path(launcher).is_file() else [editor()])
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "chimp"
+    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=cache) as job:
+        directory = Path(job).resolve()
+        profile = directory / "profile"
+        profile.mkdir()
+        # GIMP discards its plug-in index without the previous language in
+        # gimprc. Each job gets private copies, separate from the desktop.
+        config = ("pluginrc", "gimprc")
+        for name in config:
+            if (cache / name).is_file():
+                shutil.copyfile(cache / name, profile / name)
+        (directory / "request.json").write_text(json.dumps(plan), encoding="utf-8")
+        env = dict(os.environ, CHIMP_SCRIPT=str(Path(__file__).resolve()), CHIMP_JOB=str(directory),
+                   GIMP3_DIRECTORY=str(profile), GIMP3_CACHEDIR=str(directory / "cache"))
+        proc = subprocess.run([*command, "--new-instance", "--no-interface", "--no-splash", "--no-data",
+                               "--quit", "--batch-interpreter=python-fu-eval", "--batch=" + BOOTSTRAP],
+                              env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, check=False)
+        response = directory / "response.json"
+        if proc.returncode or not response.is_file():
+            print(proc.stdout.decode(errors="replace").strip(), file=sys.stderr)
+            raise Problem("editor_failed", "GIMP batch processing failed. Check stderr and Python plug-in support.")
+        for name in config:
+            if (profile / name).is_file():
+                os.replace(profile / name, cache / name)
+        result = json.loads(response.read_text(encoding="utf-8"))
+        if "error" in result:
+            raise Problem(**result["error"])
+        return result["image"]
+
+
+def input_path(filename):
+    path = Path(filename).absolute()
+    if not path.is_file():
+        raise Problem("missing_input", f"Input is not a file. Check {filename!r}")
+    return str(path)
+
+
+def execute(plan):
+    if isinstance(plan["source"], str):
+        plan["source"] = input_path(plan["source"])
+    for step in plan["steps"]:
+        if step["op"] == "place":
+            step["file"] = input_path(step["file"])
+
+    # Stage on each destination filesystem. Linking publishes a complete
+    # file and fails if another process claimed the name during rendering.
+    with ExitStack() as stack:
+        staged = {}
+        for output in plan["outputs"]:
+            path = Path(output).absolute()
+            if os.path.lexists(path) or path in staged:
+                raise Problem("output_exists", f"Choose a new filename for {output!r}")
+            temp = stack.enter_context(TemporaryDirectory(dir=path.parent, prefix=".chimp-"))
+            staged[path] = Path(temp) / path.name
+        image = batch({**plan, "outputs": [str(p) for p in staged.values()]})
+        published = []
+        try:
+            for path, temp in staged.items():
+                os.link(temp, path)
+                published.append(path)
+        except OSError as exc:
+            for previous in published:
+                if previous.exists() and previous.samefile(staged[previous]):
+                    previous.unlink()
+            if isinstance(exc, FileExistsError):
+                raise Problem("output_exists", f"Choose a new filename for {exc.filename2!r}") from exc
+            raise
+        return {"image": image, "outputs": plan["outputs"]}
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise Problem("usage", message)
+
+
+def main():
+    parser = Parser(prog="chimp", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("schema", help="Print the JSON Schema for edit plans")
+    for name, help_text in (("validate", "Check a plan without opening any images"),
+                            ("run", "Apply a plan and write new files")):
+        cmd = commands.add_parser(name, help=help_text)
+        cmd.add_argument("plan", nargs="?", default="-", help="JSON file or - for standard input")
+    commands.add_parser("inspect", help="Read image dimensions and layers").add_argument("file")
+    commands.add_parser("open", help="Launch the desktop editor").add_argument("files", nargs="*")
+    args = parser.parse_args()
+    if args.command == "schema":
+        print(json.dumps(SCHEMA, indent=2))
+        return
+    if args.command == "open":
+        engine = editor(gui=True)
+        os.execv(engine, [engine, "--", *args.files])
+    if args.command == "inspect":
+        result = execute({"source": args.file, "steps": [], "outputs": []})
+    else:
+        plan = read_plan(args.plan)
+        result = execute(plan) if args.command == "run" else {"steps": len(plan["steps"])}
+    print(json.dumps({"ok": True, "version": VERSION, **result}))
+
+
+if __name__ == "__chimp_batch__":
+    import gi
+    gi.require_version("Gimp", "3.0")
+    gi.require_version("Gegl", "0.4")
+    from gi.repository import Gegl, Gimp, Gio, GLib
+    worker()
+elif __name__ == "__main__":
+    try:
+        main()
+    except (Problem, OSError) as exc:
+        error = exc.error if isinstance(exc, Problem) else {"code": "io", "message": str(exc)}
+        print(json.dumps({"ok": False, "version": VERSION, "error": error}))
+        sys.exit(2 if error["code"] in ("invalid_plan", "usage") else 1)

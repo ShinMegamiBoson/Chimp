@@ -898,8 +898,8 @@ gui_recent_list_add_file (Gimp        *gimp,
   recent.description  = NULL;
   recent.mime_type    = (mime_type ?
                          (gchar *) mime_type : "application/octet-stream");
-  recent.app_name     = "GNU Image Manipulation Program";
-  recent.app_exec     = GIMP_COMMAND " %u";
+  recent.app_name     = CHIMP_FULL_NAME;
+  recent.app_exec     = CHIMP_COMMAND " open %u";
   recent.groups       = (gchar **) groups;
   recent.is_private   = FALSE;
 
@@ -941,7 +941,7 @@ gui_recent_list_load (Gimp *gimp)
       GtkRecentInfo *info = list->data;
 
       if (gtk_recent_info_has_application (info,
-                                           "GNU Image Manipulation Program"))
+                                           CHIMP_FULL_NAME))
         {
           const gchar *mime_type = gtk_recent_info_get_mime_type (info);
 

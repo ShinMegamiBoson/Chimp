@@ -19,8 +19,10 @@ warnings = []
 ################################################################################
 # Project info
 
-prettyname = 'GIMP'
-full_name  = 'GNU Image Manipulation Program'
+prettyname = 'Chimp'
+full_name  = 'Clanker-human Image Manipulation Program'
+conf.set_quoted('CHIMP_NAME', prettyname)
+conf.set_quoted('CHIMP_FULL_NAME', full_name)
 
 # General version
 gimp_version = meson.project_version()
@@ -88,7 +90,8 @@ gimpconsole_exe_name = 'gimp-console' + exec_ver
 gimpmain_exe_name    = 'gimp' + exec_ver
 
 # A specific desktop name to fix window icon under Wayland
-gimp_desktop_name = 'gimp'
+gimp_desktop_name = prettyname.to_lower()
+conf.set_quoted('CHIMP_COMMAND', gimp_desktop_name)
 
 gettext_package= 'gimp@0@@1@'.format(api_version_major, api_version_minor)
 conf.set_quoted('GETTEXT_PACKAGE', gettext_package)
@@ -1700,7 +1703,7 @@ conf.set_quoted('GIMP_PKGCONFIG_VERSION', gimp_api_version)
 gimpdir = get_option('gimpdir')
 if gimpdir == ''
   # Default value
-  gimpdir = meson.project_name().to_upper()
+  gimpdir = prettyname
 endif
 
 project_subdir = meson.project_name() / gimp_api_version
@@ -1992,6 +1995,9 @@ subdir('libgimpmodule')
 subdir('libgimpthumb')
 subdir('libgimpwidgets')
 subdir('libgimp')
+
+# Preserve GIMP's versioned engine names for plug-ins and packaging.
+install_data('chimp', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
 
 # Executables, plugins
 subdir('extensions')

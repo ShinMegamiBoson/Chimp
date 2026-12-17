@@ -105,7 +105,7 @@ elif [ "$GIMP_RELEASE" ] && [ "$GIMP_UNSTABLE" ] || [ "$GIMP_RC_VERSION" ]; then
 else
   export CHANNEL="Stable"
 fi
-export APP_ID="org.gimp.GIMP.$CHANNEL"
+export APP_ID="org.chimp.Chimp.$CHANNEL"
 
 ## Get info about GIMP version
 export CUSTOM_GIMP_VERSION="$GIMP_VERSION"
@@ -423,6 +423,7 @@ bund_usr "$UNIX_PREFIX" "lib/girepository-*/GioUnix*.typelib"
 
 ## Other binaries and deps (bundle them and do fine-tuning with bundling tool)
 bund_usr "$GIMP_PREFIX" 'bin/gimp*'
+bund_usr "$GIMP_PREFIX" 'bin/chimp'
 bund_usr "$GIMP_PREFIX" "bin/gimp-debug-tool*" --dest "libexec"
 bund_usr "$GIMP_PREFIX" "bin/gegl"
 bund_usr "$GIMP_PREFIX" "share/applications/*.desktop"
@@ -656,7 +657,7 @@ ln -sfr "$APP_DIR/$APP_ID.png" $APP_DIR/.DirIcon
 ## 4.3. Configure .desktop asset (similarly to flatpaks's 'rename-desktop-file')
 printf "(INFO): configuring $APP_ID.desktop\n"
 find "$USR_DIR/share/applications" \( -iname *.desktop -and ! -iname $APP_ID*.desktop \) -execdir mv "{}" $APP_ID.desktop \;
-sed -i "s/gimp-$GIMP_APP_VERSION/$APP_ID/g" "$USR_DIR/share/applications/${APP_ID}.desktop"
+sed -i "s/^Exec=chimp open /Exec=$APP_ID /; s/^TryExec=chimp$/TryExec=$APP_ID/" "$USR_DIR/share/applications/${APP_ID}.desktop"
 sed -i "s/^StartupWMClass=.*/StartupWMClass=$APP_ID/g" "$USR_DIR/share/applications/${APP_ID}.desktop"
 sed -i "s/^Icon=.*/Icon=$APP_ID/" "$USR_DIR/share/applications/${APP_ID}.desktop"
 ln -sfr "$USR_DIR/share/applications/${APP_ID}.desktop" $APP_DIR
@@ -664,8 +665,8 @@ ln -sfr "$USR_DIR/share/applications/${APP_ID}.desktop" $APP_DIR
 ## 4.4. Configure appdata asset (similarly to flatpaks's 'rename-appdata-file')
 printf "(INFO): configuring $APP_ID.appdata.xml\n"
 find "$USR_DIR/share/metainfo" \( -iname *.appdata.xml -and ! -iname $APP_ID*.appdata.xml \) -execdir mv "{}" $APP_ID.appdata.xml \;
-sed -i "s/org.gimp.GIMP</${APP_ID}</g" "$USR_DIR/share/metainfo/${APP_ID}.appdata.xml"
-sed -i "s/gimp.desktop/${APP_ID}.desktop/g" "$USR_DIR/share/metainfo/${APP_ID}.appdata.xml"
+sed -i "s/org.chimp.Chimp</${APP_ID}</g" "$USR_DIR/share/metainfo/${APP_ID}.appdata.xml"
+sed -i "s/chimp.desktop/${APP_ID}.desktop/g" "$USR_DIR/share/metainfo/${APP_ID}.appdata.xml"
 sed -i "/<release[^>]*date=\"TODO\"[^>]*>/,/<\/release>/d" "$USR_DIR/share/metainfo/${APP_ID}.appdata.xml"
 printf "\e[0Ksection_end:`date +%s`:${ARCH}_source\r\e[0K\n"
 

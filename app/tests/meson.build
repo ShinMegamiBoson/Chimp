@@ -113,3 +113,12 @@ foreach testinfo : tests
          timeout: 90)
   endif
 endforeach
+
+# Use the engine in this build, even when a system GIMP is on PATH.
+chimp_env = test_env
+chimp_env.set('CHIMP_GIMP', gimp_exe.full_path())
+test('chimp', python,
+     args: [files('test-chimp.py')],
+     env: chimp_env,
+     suite: ['chimp'],
+     timeout: 120)

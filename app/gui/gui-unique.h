@@ -19,8 +19,8 @@
 
 
 #ifdef G_OS_WIN32
-#define GIMP_UNIQUE_WIN32_WINDOW_CLASS  L"GimpWin32UniqueHandler"
-#define GIMP_UNIQUE_WIN32_WINDOW_NAME   L"GimpProxy"
+#define GIMP_UNIQUE_WIN32_WINDOW_CLASS  L"ChimpWin32UniqueHandler"
+#define GIMP_UNIQUE_WIN32_WINDOW_NAME   L"ChimpProxy"
 #endif
 
 

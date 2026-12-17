@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Copyright 1995-2017 Spencer Kimball, Peter Mattis, and others -->
 <component type="desktop">
-  <id>org.gimp.GIMP</id>
+  <id>org.chimp.Chimp</id>
 
   <!--
       The tag 'metadata_license' means the licence of this file, not the whole
@@ -12,35 +12,21 @@
   -->
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0+ AND LGPL-3.0+</project_license>
-  <developer_name>The GIMP team</developer_name>
-  <name>GNU Image Manipulation Program</name>
-  <summary>High-end image creation and manipulation</summary>
+  <developer id="org.chimp">
+    <name>Chimp contributors</name>
+  </developer>
+  <name>@CHIMP_NAME@</name>
+  <summary>Edit layered images by hand or with an agent</summary>
   <description>
     <p>
-      GIMP is an acronym for GNU Image Manipulation Program. It is
-      Community-driven Free Software for high-end image creation and manipulation.
-    </p>
-    <p>
-      It has many capabilities. It can be used as a paint program,
-      an expert quality photo retouching program, image composition,
-      an online batch processing system, a mass production image
-      renderer, an image format converter, etc.
-    </p>
-    <p>
-      GIMP is expandable and extensible. It is designed to be
-      augmented with plug-ins and extensions to do just about
-      anything. The advanced scripting interface allows everything
-      from the simplest task to the most complex image manipulation
-      procedures to be easily scripted. GIMP is available for Linux,
-      Microsoft Windows and macOS.
+      @CHIMP_FULL_NAME@ is a fork of GIMP. An agent can inspect an image,
+      run a series of edits and save a layered project. Open that project
+      in the desktop editor to adjust the text, move layers or keep painting.
     </p>
   </description>
-  <url type="bugtracker">@BUG_REPORT_URL@</url>
-  <url type="donation">https://www.gimp.org/donating/</url>
-  <url type="help">https://www.gimp.org/docs/</url>
+  <!-- Until Chimp has a public site, link to the upstream editor and manual. -->
   <url type="homepage">https://www.gimp.org/</url>
-  <url type="vcs-browser">https://gitlab.gnome.org/GNOME/gimp/</url>
-  <url type="contribute">https://www.gimp.org/develop/</url>
+  <url type="help">https://www.gimp.org/docs/</url>
   <screenshots>
     <screenshot type="default">
       <image>https://www.gimp.org/screenshots/Screenshot-gimp-3.0-painting.jpg</image>
@@ -64,6 +50,7 @@
     <color type="primary" scheme_preference="dark">#293a56</color>
   </branding>
   <keywords>
+    <keyword>Chimp</keyword>
     <keyword>GIMP</keyword>
     <keyword>Photoshop</keyword>
   </keywords>

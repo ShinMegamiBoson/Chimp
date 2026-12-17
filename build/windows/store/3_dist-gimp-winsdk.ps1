@@ -231,7 +231,7 @@ foreach ($bundle in $supported_archs)
     $xmlObject.iso_639_entries.iso_639_entry | Foreach-Object { $ms_codes[$_.dl_code -replace '_','-' -replace '@latin','-Latn' -replace '@','-'] = $_.ms_code }
     ### Get developer name, name, summary and description paragraphs ('p1', 'p2' etc) of each language
     $xmlObject = New-Object XML
-    $xmlObject.Load("$(Resolve-Path $build_dir)\desktop\org.gimp.GIMP.appdata.xml")
+    $xmlObject.Load("$(Resolve-Path $build_dir)\desktop\org.chimp.Chimp.appdata.xml")
     $msix_langs = [ordered]@{}
     $p_count = 0
     foreach ($node in $xmlObject.component.SelectNodes('developer_name | name | summary | description/p'))

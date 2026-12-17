@@ -352,18 +352,18 @@ static const GimpStringActionEntry dialogs_toplevel_actions[] =
   { "dialogs-welcome", GIMP_ICON_DIALOG_INFORMATION,
     NC_("dialogs-action", "Welcome Dialog"), NULL,
     { NULL },
-    NC_("dialogs-action", "Show information on running GIMP release"),
+    NC_("dialogs-action", "Show information about this version of Chimp"),
     "gimp-welcome-dialog",
     GIMP_HELP_WELCOME_DIALOG },
 
   { "dialogs-about", GIMP_ICON_HELP_ABOUT,
 #if defined(G_OS_WIN32)
-    NC_("dialogs-action", "About GIMP"),
+    NC_("dialogs-action", "About Chimp"),
 #else /* UNIX: use GNOME HIG */
     NC_("dialogs-action", "_About"),
 #endif
     NULL, { NULL },
-    NC_("dialogs-action", "About GIMP"),
+    NC_("dialogs-action", "About Chimp"),
     "gimp-about-dialog",
       GIMP_HELP_ABOUT_DIALOG },
 

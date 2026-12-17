@@ -1,4 +1,4 @@
-name: gimp
+name: chimp
 adopt-info: gimp
 grade: stable #see parts:babl_or_gegl:override-pull
 base: core24
@@ -14,11 +14,11 @@ platforms:
     build-for: [amd64]
 
 apps:
-  gimp:
-    common-id: org.gimp.GIMP
-    command: usr/bin/gimp
+  chimp:
+    common-id: org.chimp.Chimp
+    command: usr/bin/chimp
     command-chain: [command-chain/enable-plugins]
-    desktop: usr/share/applications/gimp.desktop
+    desktop: usr/share/applications/chimp.desktop
     environment:
       HOME: $SNAP_REAL_HOME
       #Internet connection, Matting Leving support on FG select and NPU hardware support
@@ -62,7 +62,7 @@ slots:
   dbus-gimp:
     interface: dbus
     bus: session
-    name: org.gimp.GIMP.UI
+    name: org.chimp.Chimp.UI
 
 plugs:
   intel-npu:
@@ -182,7 +182,7 @@ parts:
       - -Dgi-docgen=disabled
       - -Dcheck-update=no
       - -Denable-default-bin=enabled
-      - -Dbuild-id=org.gimp.GIMP.snapcraft.latest
+      - -Dbuild-id=org.chimp.Chimp.snapcraft.latest
     build-packages:
       - bison
       - flex
@@ -223,7 +223,7 @@ parts:
       echo "(plug-in-path \"${current_path}:/snap/${SNAPCRAFT_PROJECT_NAME}/current/gimp-plugins\")" >> ${CRAFT_PART_INSTALL}/etc/gimp/3.0/gimprc
       craftctl default
     parse-info:
-      - usr/share/metainfo/org.gimp.GIMP.appdata.xml
+      - usr/share/metainfo/org.chimp.Chimp.appdata.xml
     override-prime: |
       # get gimp icon for proper desktop integration
       cp $CRAFT_STAGE/usr/share/icons/hicolor/scalable/apps/gimp.svg $CRAFT_PRIME/gimp

@@ -183,7 +183,7 @@ static const GOptionEntry main_entries[] =
   {
     "new-instance", 'n', 0,
     G_OPTION_ARG_NONE, &new_instance,
-    N_("Start a new GIMP instance"), NULL
+    N_("Start a new Chimp instance"), NULL
   },
   {
     "as-new", 'a', 0,
@@ -226,7 +226,7 @@ static const GOptionEntry main_entries[] =
   {
     "no-shm", 0, G_OPTION_FLAG_REVERSE,
     G_OPTION_ARG_NONE, &use_shm,
-    N_("Do not use shared memory between GIMP and plug-ins"), NULL
+    N_("Do not use shared memory between Chimp and plug-ins"), NULL
   },
   {
     "no-cpu-accel", 0, G_OPTION_FLAG_REVERSE,
@@ -391,12 +391,12 @@ gimp_macos_setenv (const char * progname)
   /* these need to be set regardless of whether GIMP is relocatable or not*/
   if (g_getenv ("HOME") != NULL)
     {
-      /* Use standard ~/Library/Caches/GIMP on macOS, not a subdirectory of the
+      /* Use standard ~/Library/Caches/Chimp on macOS, not a subdirectory of the
          config directory like in the past (~/Library/Application Support/GIMP).
          Various libraries create their cache directory very early at startup,
          before GIMP gets a chance to check if the config directory already exists,
          so various dirs like e.g. "brushes" get skipped. See: #4958. */
-      tmp = g_strdup_printf ("%s/Library/Caches/GIMP/%s",
+      tmp = g_strdup_printf ("%s/Library/Caches/" CHIMP_NAME "/%s",
                              g_getenv ("HOME"), GIMP_APP_VERSION);
       g_setenv ("XDG_CACHE_HOME", tmp, TRUE);
       g_free (tmp);
@@ -441,7 +441,7 @@ gimp_macos_setenv (const char * progname)
       /* Detect if we are running from bundle or from prefix */
       if (g_str_has_suffix (bin_dir, "MacOS"))
         {
-          g_printerr ("GIMP is started as MacOS application\n");
+          g_printerr (CHIMP_NAME " is started as MacOS application\n");
         }
       else
         {
@@ -452,7 +452,7 @@ gimp_macos_setenv (const char * progname)
             {
               g_free (share_dir);
 
-              g_print ("GIMP is started in the build directory\n");
+              g_print (CHIMP_NAME " is started in the build directory\n");
 
               tmp = g_strdup_printf ("%s", gimp_installation_directory()); /* running in build dir */
               share_dir = g_canonicalize_filename (tmp, NULL);
@@ -741,7 +741,7 @@ main (int    argc,
 
 #ifdef G_OS_WIN32
   /* Make Inno aware of gimp process avoiding broken install/unninstall */
-  utf8_name = g_strdup_printf ("GIMP-%s", GIMP_MUTEX_VERSION);
+  utf8_name = g_strdup_printf ("Chimp-%s", GIMP_MUTEX_VERSION);
   name      = g_utf8_to_utf16 (utf8_name, -1, NULL, NULL, NULL);
 
   CreateMutexW (NULL, FALSE, name);
@@ -920,7 +920,7 @@ main (int    argc,
       else
         {
           g_print ("%s\n",
-                   _("GIMP could not initialize the graphical user interface.\n"
+                   _("Chimp could not initialize the graphical user interface.\n"
                      "Make sure a proper setup for your display environment "
                      "exists."));
         }
@@ -1024,7 +1024,7 @@ main (int    argc,
 
           if (be_verbose)
             g_print ("%s\n",
-                     _("Another GIMP instance is already running."));
+                     _("Another Chimp instance is already running."));
 
           if (batch_commands &&
               ! gimp_unique_batch_run (batch_interpreter, batch_commands))

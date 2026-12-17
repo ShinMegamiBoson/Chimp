@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "source": {"width": 840, "height": 440, "color": "#122D34"},
+  "steps": [
+    {"op": "solid", "name": "Coral", "width": 220, "height": 220, "x": 556, "y": 56, "color": "#FF785C"},
+    {"op": "solid", "name": "Apricot", "width": 220, "height": 220, "x": 514, "y": 104, "color": "#FFBB69"},
+    {"op": "solid", "name": "Paper", "width": 220, "height": 220, "x": 472, "y": 152, "color": "#FFF4DC"},
+    {"op": "text", "name": "Title", "text": "Chimp", "size": 108, "x": 48, "y": 133, "color": "#FFF4DC"},
+    {"op": "text", "name": "Subtitle", "text": "Clanker-human Image\nManipulation Program", "size": 24, "x": 55, "y": 298, "color": "#FFBB69"}
+  ],
+  "outputs": ["card.xcf", "card.png"]
+}
